@@ -8,6 +8,7 @@ from screen.session_view import get_session_view
 from transport.advance import advance_run, mount_run
 from transport.clock import decode_tick
 from transport.completion import read_completion
+from transport.paired import PairedConstraintStore, commit_constraint, hold_constraint, release_constraint
 from transport.rate import apply_rate
 from transport.run_store import RunStore
 
@@ -35,7 +36,7 @@ class PlaybackRequestHandler(JsonHandler):
 
     def _post(self, db, path, body):
         if path == ('advance',):
-            return 200, advance_run(db, identifier(body.get('session_id')), decode_tick(body.get('walk')))
+            return advance_run(db, identifier(body.get('session_id')), decode_tick(body.get('walk')))
         if path == ('internal', 'mount'):
             try:
                 cues = validate_score(body.get('cues'))
@@ -47,6 +48,15 @@ class PlaybackRequestHandler(JsonHandler):
             cut = apply_rate(db, identifier(body.get('session_id')),
                              identifier(body.get('request_id')), body.get('rate'))
             return 200, cut.as_dict()
+        if path == ('internal', 'paired-hold'):
+            return 200, hold_constraint(db, identifier(body.get('session_id')),
+                                        identifier(body.get('request_id')), body.get('cut'))
+        if path == ('internal', 'paired-commit'):
+            return 200, commit_constraint(db, identifier(body.get('session_id')),
+                                          identifier(body.get('request_id')), body.get('cut'))
+        if path == ('internal', 'paired-release'):
+            return 200, release_constraint(db, identifier(body.get('session_id')),
+                                           identifier(body.get('request_id')))
         raise BusinessError(404, 'unknown_route')
 
 
@@ -55,6 +65,7 @@ def serve_playback(db_path, port=0):
         RunStore(db).initialize()
         JournalStore(db).initialize()
         DisplayStore(db).initialize()
+        PairedConstraintStore(db).initialize()
     server = local_server(PlaybackRequestHandler, port)
     server.db_path = db_path
     return server

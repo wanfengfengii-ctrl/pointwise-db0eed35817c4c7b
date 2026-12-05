@@ -5,6 +5,8 @@ from archive.edition import EditionStore
 from archive.origins import OriginStore
 from archive.readback import get_book
 from desk.opening import open_session
+from desk.paired import get_paired_rate, open_pair, submit_paired_rate
+from desk.paired_store import PairStore
 from desk.rate_requests import RateRequestStore, submit_rate_request
 from desk.screen_link import ScreenLink
 from desk.sessions import SessionStore
@@ -39,6 +41,9 @@ class DeskRequestHandler(JsonHandler):
         if len(path) == 3 and path[0] == 'rate':
             request = get_rate_status(db, identifier(path[1]), identifier(path[2]))
             return 200, request.as_dict()
+        if len(path) == 3 and path[0] == 'paired-rate':
+            request = get_paired_rate(db, identifier(path[1]), identifier(path[2]))
+            return 200, request.as_dict()
         if len(path) == 2 and path[0] == 'book':
             return 200, get_book(db, positive_number(path[1]))
         raise BusinessError(404, 'unknown_route')
@@ -59,8 +64,17 @@ class DeskRequestHandler(JsonHandler):
             request = submit_rate_request(db, link, identifier(body.get('session_id')),
                                           identifier(body.get('request_id')), body.get('rate'))
             return (202 if request.receipt is None else 200), request.as_dict()
+        if path == ('paired-open',):
+            return 200, open_pair(db, self.server.screen_urls, body)
+        if path == ('paired-rate',):
+            request = submit_paired_rate(db, self.server.screen_urls, identifier(body.get('pair_id')),
+                                         identifier(body.get('request_id')), body.get('cut'))
+            if request.status == 'rejected':
+                raise BusinessError(409, 'rejected')
+            return (202 if request.status == 'pending' else 200), request.as_dict()
         if path == ('close',):
-            return 200, close_session(db, link, identifier(body.get('session_id')))
+            return 200, close_session(db, link, identifier(body.get('session_id')),
+                                      self.server.screen_urls)
         raise BusinessError(404, 'unknown_route')
 
 
@@ -72,9 +86,11 @@ def serve_desk(db_path, screen_url, port=0):
         RateRequestStore(db).initialize()
         EditionStore(db).initialize()
         OriginStore(db).initialize()
+        PairStore(db).initialize()
     server = local_server(DeskRequestHandler, port)
     server.db_path = db_path
     server.screen_link = link
+    server.screen_urls = {}
     return server
 
 

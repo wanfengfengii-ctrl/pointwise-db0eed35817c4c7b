@@ -1,5 +1,6 @@
 from rehearsal_http import BusinessError, transaction
 from transport.clock import RateCut, reanchor, validate_rate
+from transport.paired import PairedConstraintStore
 from transport.run_store import RunStore
 
 
@@ -10,6 +11,8 @@ def apply_rate(db, session_id, request_id, target_rate):
         run = store.load(session_id)
         if run is None:
             raise BusinessError(404, 'unknown_session')
+        if PairedConstraintStore(db).get(session_id) is not None:
+            raise BusinessError(409, 'paired_session')
         previous = store.find_cut(session_id, request_id)
         if previous is not None:
             if previous.rate != rate:

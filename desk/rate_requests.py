@@ -1,6 +1,7 @@
 import json
 from dataclasses import dataclass
 
+from desk.paired_store import PairStore
 from desk.sessions import SessionStore
 from rehearsal_http import BusinessError, transaction
 from transport.clock import RateCut, validate_rate
@@ -77,6 +78,8 @@ def submit_rate_request(db, link, session_id, request_id, target_rate):
     with transaction(db, write=True):
         if SessionStore(db).get(session_id) is None:
             raise BusinessError(404, 'unknown_session')
+        if PairStore(db).pair_for_session(session_id) is not None:
+            raise BusinessError(409, 'paired_session')
         request = requests.register(session_id, request_id, rate)
     if request.receipt is not None:
         return request

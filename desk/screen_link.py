@@ -53,3 +53,18 @@ class ScreenLink:
 
     def completion_snapshot(self, session_id):
         return self._call('GET', '/internal/completion/' + quote(session_id, safe=''))
+
+    def paired_hold(self, session_id, request_id, cut):
+        return self._call('POST', '/internal/paired-hold', {
+            'session_id': session_id, 'request_id': request_id, 'cut': cut,
+        })
+
+    def paired_commit(self, session_id, request_id, cut):
+        return self._call('POST', '/internal/paired-commit', {
+            'session_id': session_id, 'request_id': request_id, 'cut': cut,
+        })
+
+    def paired_release(self, session_id, request_id):
+        return self._call('POST', '/internal/paired-release', {
+            'session_id': session_id, 'request_id': request_id,
+        })
